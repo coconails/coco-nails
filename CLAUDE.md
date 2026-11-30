@@ -88,6 +88,11 @@ Règle de travail : quand il annonce une liste d'instructions, ne rien modifier 
   Réglages `attente` JSON ; après une annulation ou un refus au Comptoir, fenêtre « Un créneau s'est libéré » avec SMS prérempli),
   onglet **Agenda** dans la compta téléphone (RDV à venir + Modifier/Annuler/Confirmer/Refuser, fermer des créneaux, absences,
   liste d'attente). Barre d'onglets de la compta défilante sur téléphone.
+  30/11/2026 : RDV tapés à la main dans Google Agenda (sans private.id) : titre visible au Comptoir (plus anonymes « Occupé »),
+  liste `vue.comptoir.aClasser` (15 min ≤ durée < 3 h, depuis `reglages.depuis`, soin/téléphone/e-mail devinés) ; action `associer`
+  (crée la ligne, écrit private.id/nom/soin… dans l'événement sans changer titre ni heure) et `ignorer_agenda` (Réglages
+  `agenda_ignores`). Absences : aussi les journées notées sans mot-clé et les plages ≥ 3 h (📅 Agenda, non supprimables).
+  Après une action, la vue ne relit pas l'agenda : les pages gardent l'affichage précédent puis relisent.
 - Variables Netlify : `GOOGLE_CLIENT_EMAIL`, `GOOGLE_CALENDAR_ID` (= contact@coconails72.com), `GOOGLE_PRIVATE_KEY` (secrète, ne jamais la demander ni l'afficher).
   Compta : `COMPTA_SHEET_ID` (identifiant du tableau), `COMPTA_MOT_DE_PASSE` (secret, choisi par l'utilisateur, ne jamais le demander).
   SumUp (relié le 15/11/2026) : `SUMUP_API_KEY` (clé SECRÈTE `sup_sk_…`, pas la clé publique `sup_pk_` ; ne jamais la demander),
