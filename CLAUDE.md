@@ -93,6 +93,15 @@ Règle de travail : quand il annonce une liste d'instructions, ne rien modifier 
   (crée la ligne, écrit private.id/nom/soin… dans l'événement sans changer titre ni heure) et `ignorer_agenda` (Réglages
   `agenda_ignores`). Absences : aussi les journées notées sans mot-clé et les plages ≥ 3 h (📅 Agenda, non supprimables).
   Après une action, la vue ne relit pas l'agenda : les pages gardent l'affichage précédent puis relisent.
+- Réduction clientes (01/12/2026) : logique dans `netlify/lib/reductions.mjs`. **Fidélité** : case par cliente (onglet Sheets « Clientes »,
+  colonnes Réduction fidélité / Fidélité depuis le / E-mail fidélité envoyé), compteur des RDV payés depuis l'activation, 5 semaines (35 jours)
+  au plus entre deux RDV, jours de fermeture (agenda + Pages CMS) non comptés, date « prévue au départ » (colonne `date_initiale`, posée par
+  `modifier`) si Coralie a déplacé le RDV ; e-mail `fideliteCliente` après le paiement du 4ᵉ ; au 5ᵉ, réduction (réglage `fidelite_montant`,
+  5 € par défaut) proposée à la caisse, puis compteur à 0. **Merci** : réglage `reductions` (JSON), offerte dans Modifier (`merci`, annoncée dans
+  `changementCliente`) ou depuis la fiche (`offrir_merci`, e-mail `merciCliente`), valable 3 mois, `retirer_merci`. Caisse : `valider` +
+  `reductions:[ids]` revérifiés côté serveur, colonne « Réduction cliente » de la ligne, `remises` dans la facture (PDF : prix, remise, total).
+  Actions `fiche` (nouvelle cliente / modifier, refus si le numéro est sur une autre fiche) et `fidelite`. Comptoir : widget « Fiches clientes »
+  (onglet Clientes), caisse avec Retirer/Appliquer ; compta téléphone : cases dans « Paiement reçu », bouton fidélité dans « Mes clientes ».
 - Variables Netlify : `GOOGLE_CLIENT_EMAIL`, `GOOGLE_CALENDAR_ID` (= contact@coconails72.com), `GOOGLE_PRIVATE_KEY` (secrète, ne jamais la demander ni l'afficher).
   Compta : `COMPTA_SHEET_ID` (identifiant du tableau), `COMPTA_MOT_DE_PASSE` (secret, choisi par l'utilisateur, ne jamais le demander).
   SumUp (relié le 15/11/2026) : `SUMUP_API_KEY` (clé SECRÈTE `sup_sk_…`, pas la clé publique `sup_pk_` ; ne jamais la demander),
