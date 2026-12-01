@@ -102,6 +102,11 @@ Règle de travail : quand il annonce une liste d'instructions, ne rien modifier 
   `reductions:[ids]` revérifiés côté serveur, colonne « Réduction cliente » de la ligne, `remises` dans la facture (PDF : prix, remise, total).
   Actions `fiche` (nouvelle cliente / modifier, refus si le numéro est sur une autre fiche) et `fidelite`. Comptoir : widget « Fiches clientes »
   (onglet Clientes), caisse avec Retirer/Appliquer ; compta téléphone : cases dans « Paiement reçu », bouton fidélité dans « Mes clientes ».
+  Fiches modifiables (01/12/2026) : la fiche fait foi (nom/portable/e-mail affichés partout, `ficheClientes` regroupe les RDV par
+  `clesFiche`) ; colonne « Anciennes coordonnées » (`anciennes`, clés séparées par « | ») : anciens numéros/e-mails/noms toujours
+  reconnus (`estDe`, `trouverCliente`) → compteur fidélité et réductions gardés ; au changement : note et réductions merci déplacées,
+  lignes « À valider » + événements agenda à venir mis à jour (nom, tél., e-mail, titre), factures jamais modifiées. Cliente sans
+  fiche : la page envoie `avant`. Compta téléphone : « Modifier la fiche » et « Nouvelle cliente » dans « Mes clientes » (dialogue `d-fiche`).
 - Variables Netlify : `GOOGLE_CLIENT_EMAIL`, `GOOGLE_CALENDAR_ID` (= contact@coconails72.com), `GOOGLE_PRIVATE_KEY` (secrète, ne jamais la demander ni l'afficher).
   Compta : `COMPTA_SHEET_ID` (identifiant du tableau), `COMPTA_MOT_DE_PASSE` (secret, choisi par l'utilisateur, ne jamais le demander).
   SumUp (relié le 15/11/2026) : `SUMUP_API_KEY` (clé SECRÈTE `sup_sk_…`, pas la clé publique `sup_pk_` ; ne jamais la demander),
