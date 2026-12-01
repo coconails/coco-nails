@@ -107,6 +107,14 @@ Règle de travail : quand il annonce une liste d'instructions, ne rien modifier 
   reconnus (`estDe`, `trouverCliente`) → compteur fidélité et réductions gardés ; au changement : note et réductions merci déplacées,
   lignes « À valider » + événements agenda à venir mis à jour (nom, tél., e-mail, titre), factures jamais modifiées. Cliente sans
   fiche : la page envoie `avant`. Compta téléphone : « Modifier la fiche » et « Nouvelle cliente » dans « Mes clientes » (dialogue `d-fiche`).
+- Vos ongles aujourd'hui (02/12/2026, règles de Coralie) : `netlify/lib/ongles.mjs` (`analyserOngles`). Pour un **remplissage ou un gainage**,
+  le formulaire demande « Vos ongles actuels ont-ils été posés chez Coco Nail's ? ». Si « Non, ailleurs » : « Que portez-vous ? »
+  (gel / capsules / pose américaine / acrygel / résine / je ne sais pas), **photo obligatoire** (réduite à 1280 px JPEG sur le téléphone,
+  jointe à l'e-mail de Coralie, jamais stockée sur le site), **case de décharge obligatoire** (`decharge_le`). Capsules, pose américaine,
+  acrygel, résine → dépose obligatoire : le RDV devient « Dépose + Rallongement gel » (private.soin = Rallongement, `depose: "oui"`,
+  durée dépose + rallongement, compta : « Dépose » en tête des options et prix ajouté). Gel / je ne sais pas → même soin + 30 min
+  (`MARGE_MINUTES`), tarif « (+ dépose si nécessaire) ». `verifier(…, extra)` ajoute les minutes. Mention `private.ongles` dans
+  l'agenda, les e-mails (ligne « Vos ongles »), la note de la ligne de compta et le Comptoir (💅). Semi-permanent : aucune question.
 - Variables Netlify : `GOOGLE_CLIENT_EMAIL`, `GOOGLE_CALENDAR_ID` (= contact@coconails72.com), `GOOGLE_PRIVATE_KEY` (secrète, ne jamais la demander ni l'afficher).
   Compta : `COMPTA_SHEET_ID` (identifiant du tableau), `COMPTA_MOT_DE_PASSE` (secret, choisi par l'utilisateur, ne jamais le demander).
   SumUp (relié le 15/11/2026) : `SUMUP_API_KEY` (clé SECRÈTE `sup_sk_…`, pas la clé publique `sup_pk_` ; ne jamais la demander),
