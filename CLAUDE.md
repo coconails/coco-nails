@@ -115,6 +115,17 @@ Règle de travail : quand il annonce une liste d'instructions, ne rien modifier 
   durée dépose + rallongement, compta : « Dépose » en tête des options et prix ajouté). Gel / je ne sais pas → même soin + 30 min
   (`MARGE_MINUTES`), tarif « (+ dépose si nécessaire) ». `verifier(…, extra)` ajoute les minutes. Mention `private.ongles` dans
   l'agenda, les e-mails (ligne « Vos ongles »), la note de la ligne de compta et le Comptoir (💅). Semi-permanent : aucune question.
+- Rendez-vous planifiés à l'avance « série » (05/12/2026) : `netlify/lib/serie.mjs` (`regleSerie`, `chercherCreneau`, `SERIE_MAX_JOURS` = 125).
+  Rythme par défaut : remplissage 3 sem. → 4 dates, 4 sem. → 3, 5 sem. → 2 ; rallongement gel → 3 × remplissage 3 semaines ; gainage, semi → 3
+  toutes les 3 semaines ; dépose → aucune. Champs Pages CMS par soin : `serie_semaines` (0 = pas de série), `serie_nombre`, `serie_soin_suivant`.
+  Site (étape 4) : case « 🔁 Envie de réserver aussi vos prochaines pauses beauté ? » **jamais cochée d'avance**, dates proposées même jour/
+  même heure (sinon créneau libre le plus proche ±3 jours) **toutes décochées**, « Modifier » = choix du jour (±7) et de l'heure libre
+  (durée du soin suivant) ; options seulement sur le 1er RDV ; `/api/disponibilites` jusqu'à 140 jours. `/api/reserver` accepte `serie:[{date,debut}]`
+  (vérifiées, fermetures, agenda ; erreurs avec `serie: true`), crée des événements jaunes « (série k/N) » (private.serie = id du 1er,
+  serie_rang ; le 1er porte `serie_ids`). `decider` confirme/libère toute la série d'un clic (e-mail « Vos N rendez-vous », .ics à N événements ;
+  refus : « rendez-vous suivants libérés ») ; chaque RDV de la série garde ses propres liens. Comptoir : étiquette « 🔁 Série k/N » ;
+  après l'encaissement, « Planifier ses prochains rendez-vous ? » (aucun nombre présélectionné) → actions `serie_proposer` / `serie_creer`
+  (RDV créés directement en vert, e-mail de confirmation facultatif).
 - Variables Netlify : `GOOGLE_CLIENT_EMAIL`, `GOOGLE_CALENDAR_ID` (= contact@coconails72.com), `GOOGLE_PRIVATE_KEY` (secrète, ne jamais la demander ni l'afficher).
   Compta : `COMPTA_SHEET_ID` (identifiant du tableau), `COMPTA_MOT_DE_PASSE` (secret, choisi par l'utilisateur, ne jamais le demander).
   SumUp (relié le 15/11/2026) : `SUMUP_API_KEY` (clé SECRÈTE `sup_sk_…`, pas la clé publique `sup_pk_` ; ne jamais la demander),
