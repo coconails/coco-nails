@@ -45,7 +45,7 @@ Règle de travail : quand il annonce une liste d'instructions, ne rien modifier 
   Vocabulaire : côté clientes « pause beauté » (SMS, e-mails, case du formulaire), titre du site « La carte beauté »
   (sous-titre « Soins des ongles & tarifs » pour Google) ; côté compta et Pages CMS on garde « soin ».
 - Fermetures depuis Google Agenda : événement « Toute la journée » dont le titre contient Fermé / Fermeture / Vacances / Congé(s) / Absent(e) / Absence / Indisponible /
-  Formation (accents et majuscules indifférents, même réglé « Disponible ») → jours fermés sur le site (`fermetureAgenda` dans
+  Formation / Repos / Malade / Off / Pas dispo / Pas là (accents et majuscules indifférents, même réglé « Disponible ») → jours fermés sur le site (`fermetureAgenda` dans
   agenda.mjs, renvoyés par `/api/disponibilites` sans les titres, refusés par `/api/reserver`). Sans publication.
   Les « Fermetures exceptionnelles » de Pages CMS restent possibles (elles coûtent une publication).
 - SEO (15/11/2026) : commande de build Netlify `node netlify/preparer-page.mjs` qui écrit dans public/index.html, depuis
@@ -126,6 +126,13 @@ Règle de travail : quand il annonce une liste d'instructions, ne rien modifier 
   refus : « rendez-vous suivants libérés ») ; chaque RDV de la série garde ses propres liens. Comptoir : étiquette « 🔁 Série k/N » ;
   après l'encaissement, « Planifier ses prochains rendez-vous ? » (aucun nombre présélectionné) → actions `serie_proposer` / `serie_creer`
   (RDV créés directement en vert, e-mail de confirmation facultatif).
+- Audit du 07/12/2026 : `occupe()` découpe les demandes freeBusy par tranches de 45 jours (la période de 4 mois des séries était refusée
+  par Google → plus de fermetures ni de créneaux pris affichés) ; `/api/disponibilites` renvoie les fermetures même si freeBusy échoue.
+  Mots qui ferment aussi le site : Repos, Malade/Maladie, Off, Pas dispo(nible), Pas là. `rappels.mjs` envoie chaque matin à Coralie
+  `demandesEnAttente` (demandes encore « À confirmer », ⚠️ si aujourd'hui/demain, boutons Confirmer/Refuser). Comptoir : bandeaux en haut
+  (`alertesComptoir`) — demande à confirmer aujourd'hui/demain ; journée notée dans l'agenda (« Disponible », sans mot-clé) mais
+  réservable → « Fermer ce jour » (action `absence`) ou « Laisser ouvert » (`ignorer_agenda`). Série : vérifications et créations
+  d'événements en parallèle (réservation et `decider`).
 - Variables Netlify : `GOOGLE_CLIENT_EMAIL`, `GOOGLE_CALENDAR_ID` (= contact@coconails72.com), `GOOGLE_PRIVATE_KEY` (secrète, ne jamais la demander ni l'afficher).
   Compta : `COMPTA_SHEET_ID` (identifiant du tableau), `COMPTA_MOT_DE_PASSE` (secret, choisi par l'utilisateur, ne jamais le demander).
   SumUp (relié le 15/11/2026) : `SUMUP_API_KEY` (clé SECRÈTE `sup_sk_…`, pas la clé publique `sup_pk_` ; ne jamais la demander),
