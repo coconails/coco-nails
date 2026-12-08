@@ -3,14 +3,14 @@ import { Alert, Badge, Button, Card, CopyButton, Group, Stack, Table, Text, Text
 import { notifications } from '@mantine/notifications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconUserPlus } from '@tabler/icons-react';
-import { errorMessage, get, patch, post } from '../api';
+import { del, errorMessage, get, patch, post } from '../api';
 import { ErrorBox, Loading, Page } from '../components/Page';
 import { dateHeure } from '../format';
 import { useEtat } from '../App';
 
 interface Donnees {
   utilisateurs: { id: string; email: string; nom: string; proprietaire: boolean; desactive: boolean; creeLe: number; sites: { id: string; nom: string; roleLibelle: string }[] }[];
-  invitations: { email: string; created_at: number; expires_at: number }[];
+  invitations: { id: string; email: string; created_at: number; expires_at: number }[];
 }
 
 export function UtilisateursPage() {
@@ -144,9 +144,27 @@ function UtilisateursProprietaire() {
                 Invitations en attente
               </Text>
               {q.data.invitations.map((i) => (
-                <Text size="sm" key={i.email + i.created_at}>
-                  {i.email} — expire le {dateHeure(i.expires_at)}
-                </Text>
+                <Group key={i.id} gap="xs" justify="space-between" wrap="nowrap">
+                  <Text size="sm" style={{ wordBreak: 'break-all' }}>
+                    {i.email} — expire le {dateHeure(i.expires_at)}
+                  </Text>
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    color="red"
+                    onClick={async () => {
+                      try {
+                        await del(`/api/invitations/${i.id}`);
+                        notifications.show({ color: 'green', message: `Invitation de ${i.email} annulée : le lien ne fonctionne plus.` });
+                        void qc.invalidateQueries({ queryKey: ['utilisateurs'] });
+                      } catch (e) {
+                        notifications.show({ color: 'red', message: errorMessage(e) });
+                      }
+                    }}
+                  >
+                    Annuler
+                  </Button>
+                </Group>
               ))}
             </>
           )}

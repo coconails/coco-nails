@@ -356,6 +356,9 @@ Quand un visiteur envoie un formulaire du site (contact, demande de rendez-vous�
 - Indiquez une adresse dans **Être prévenu par e-mail** pour recevoir chaque nouveau message. Il faut que l'envoi
   d'e-mails soit configuré (chapitre 17).
 - Les robots qui remplissent les formulaires automatiquement sont écartés sans bruit.
+- **Protection contre les robots** : un message ne peut pas dépasser 100 Ko (largement assez pour un formulaire de
+  contact) et un site accepte au plus **500 messages par 24 heures**. Au-delà, les envois sont refusés poliment jusqu'au
+  lendemain et une alerte apparaît sur le tableau de bord (c'est presque toujours un robot).
 - Les messages sont **chiffrés** sur le serveur et effacés automatiquement au bout d'un an.
 
 ---
@@ -365,6 +368,11 @@ Quand un visiteur envoie un formulaire du site (contact, demande de rendez-vous�
 Certains sites, comme Coco Nail's, ont des **fonctions** : réservation reliée à l'agenda, factures, compta, rappels
 par SMS… Lors d'une publication, PAGINITY les prépare et vérifie qu'elles fonctionnent toutes **avant** de mettre la
 nouvelle version en ligne.
+
+**Protection contre les robots** : une requête vers une fonction ne peut pas dépasser 6 Mo (comme chez Netlify), et une
+même adresse ne peut pas **envoyer** plus de 20 demandes par minute à un site (réservations, confirmations…). Au-delà,
+elle reçoit « Trop de demandes rapprochées » et une alerte apparaît. La simple consultation (par exemple les
+disponibilités) n'est pas limitée.
 
 ![Publication d'un site avec fonctions](manuel/29-publication-avec-fonctions.webp)
 
@@ -441,7 +449,10 @@ Ouvrez **Réglages** dans le menu du site.
   2. cliquez sur **Créer l'invitation** ;
   3. envoyez-lui le lien affiché (valable 7 jours, utilisable une seule fois).
 
-  La personne crée son mot de passe puis configure sa double authentification.
+  La personne crée son mot de passe puis configure sa double authentification. Tant qu'elle n'a pas accepté,
+  l'invitation apparaît dans **Invitations en attente** : **Annuler** rend le lien inutilisable aussitôt. À
+  l'acceptation, PAGINITY revérifie que la personne qui a invité a toujours le droit de donner ce rôle ; sinon, le rôle
+  n'est pas accordé.
 - **Exporter** télécharge une archive complète : fichiers du site, données, messages des formulaires et tout
   l'historique. Elle est utilisable ailleurs, sans PAGINITY, et peut être **réimportée** dans PAGINITY
   (*Ajouter un site › Importer une archive*) : le site est reconstruit avec son historique et ses messages.

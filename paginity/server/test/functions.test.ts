@@ -363,6 +363,61 @@ describe('Fonctions serveur, secrets, formulaires, tâches planifiées', () => {
     expect(r.json.find((x: any) => x.nom === 'MA_CLE')).toMatchObject({ utiliseParLeCode: true });
     expect(r.json.find((x: any) => x.nom === 'MA_CLE').production).not.toBeNull();
   });
+  // Audit de sécurité du 08/12/2026 : plafonds contre les robots (disque rempli, e-mails envoyés en masse).
+  const envoyer = (path: string, corps: string | Buffer, opts: { longueur?: boolean; type?: string } = {}) =>
+    new Promise<{ status: number; body: string }>((resolve) => {
+      const headers: Record<string, string> = { host: `${slug}.localhost`, 'content-type': opts.type ?? 'application/x-www-form-urlencoded' };
+      if (opts.longueur === false) headers['transfer-encoding'] = 'chunked';
+      const req = require('node:http').request({ host: '127.0.0.1', port: p.ctx.config.sitesPort, path, method: 'POST', headers }, (res: any) => {
+        let b = '';
+        res.on('data', (d: Buffer) => (b += d));
+        res.on('end', () => resolve({ status: res.statusCode, body: b }));
+      });
+      req.on('error', () => resolve({ status: 0, body: '' }));
+      req.end(corps);
+    });
+
+  it('fonctions : requête trop volumineuse refusée (avec ou sans longueur annoncée), trop d’envois refusés', async () => {
+    const f = p.ctx.functions;
+    f.maxCorps = 1000;
+    try {
+      expect((await envoyer('/api/formulaire-html', `nom=${'x'.repeat(2000)}`)).status).toBe(413);
+      expect((await envoyer('/api/formulaire-html', `nom=${'x'.repeat(5000)}`, { longueur: false })).status).toBe(413);
+      expect((await envoyer('/api/formulaire-html', 'nom=Petit')).status).toBe(200);
+    } finally {
+      f.maxCorps = 6 * 1024 * 1024;
+    }
+    f.maxEnvoisParMinute = 0; // plus aucun envoi permis dans la minute
+    try {
+      const r = await envoyer('/api/formulaire-html', 'nom=B');
+      expect(r.status).toBe(429);
+      expect(JSON.parse(r.body).erreur).toMatch(/Trop de demandes/);
+      expect((p.ctx.db.prepare("SELECT message FROM alerts WHERE site_id = ? ORDER BY id DESC LIMIT 1").get(siteId) as { message: string }).message).toMatch(/trop d’envois rapprochés/);
+      // La lecture (GET) n'est pas concernée.
+      expect((await getSite(p, `${slug}.localhost`, '/.netlify/functions/classique')).status).toBe(200);
+    } finally {
+      f.maxEnvoisParMinute = 20;
+    }
+  });
+
+  it('formulaires : message trop long refusé, plafond de 500 messages par jour et par site avec une alerte', async () => {
+    const avant = (p.ctx.db.prepare('SELECT COUNT(*) AS n FROM form_submissions WHERE site_id = ?').get(siteId) as { n: number }).n;
+    expect((await envoyer('/merci.html', `form-name=contact&nom=Long&message=${'x'.repeat(19_000)}${'&champ=' + 'y'.repeat(19_000)}`.repeat(1) + Array.from({ length: 6 }, (_, i) => `&c${i}=${'z'.repeat(19_000)}`).join(''))).status).toBe(413);
+    expect((p.ctx.db.prepare('SELECT COUNT(*) AS n FROM form_submissions WHERE site_id = ?').get(siteId) as { n: number }).n).toBe(avant);
+    // 500 messages déjà reçus dans les dernières 24 heures.
+    const ins = p.ctx.db.prepare("INSERT INTO form_submissions (id, site_id, form, at, data_enc) VALUES (?, ?, 'contact', ?, 'x')");
+    for (let i = 0; i < 500; i++) ins.run(`plafond-${i}`, siteId, Date.now() - 1000);
+    try {
+      const r = await envoyer('/merci.html', 'form-name=contact&nom=Encore&message=Bonjour');
+      expect(r.status).toBe(429);
+      expect(r.body).toMatch(/trop de messages aujourd’hui/);
+      expect((p.ctx.db.prepare("SELECT message FROM alerts WHERE site_id = ? ORDER BY id DESC LIMIT 1").get(siteId) as { message: string }).message).toMatch(/500 messages en 24 heures/);
+    } finally {
+      p.ctx.db.prepare("DELETE FROM form_submissions WHERE id LIKE 'plafond-%'").run();
+    }
+    expect((await envoyer('/merci.html', 'form-name=contact&nom=Bob&message=Bonjour')).status).toBe(303);
+  });
+
 });
 
 const podmanOk = spawnSync('podman', ['--version']).status === 0 && process.env.PAGINITY_TEST_PODMAN !== 'non';

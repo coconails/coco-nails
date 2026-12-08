@@ -8,6 +8,7 @@ import { now, randomId, UserError } from '../lib/util.js';
 import { mergeEnforced, readRules } from '../servers/static.js';
 import { Isolation, type RunningWorker } from './isolation.js';
 import { maskSecrets, secretValues, type SecretEnv } from './secrets.js';
+import { raiseAlert } from '../lib/alerts.js';
 
 /**
  * Gestion des exécuteurs de fonctions : un par site et par environnement (production, aperçu),
@@ -44,6 +45,21 @@ export class FunctionService {
   isolation!: Isolation;
   /** Durée maximale d'un appel (comme Netlify : les fonctions sont prévues pour être courtes). */
   requestTimeoutMs = 30_000;
+  /** Taille maximale d'une requête vers une fonction (comme Netlify : 6 Mo). */
+  maxCorps = 6 * 1024 * 1024;
+  /** Envois de données (POST, PUT…) par adresse IP et par minute, pour chaque site (robots, envois d'e-mails en masse). */
+  maxEnvoisParMinute = 20;
+  private envois = new Map<string, number[]>();
+
+  /** Vrai si cette adresse IP a dépassé le nombre d'envois permis dans la dernière minute. */
+  private tropDEnvois(cle: string): boolean {
+    const t = now();
+    const liste = (this.envois.get(cle) ?? []).filter((x) => t - x < 60_000);
+    liste.push(t);
+    this.envois.set(cle, liste);
+    if (this.envois.size > 10_000) this.envois.clear();
+    return liste.length > this.maxEnvoisParMinute;
+  }
 
   constructor(private ctx: Ctx) {
     this.timer = setInterval(() => void this.reapIdle(), 60_000);
@@ -243,6 +259,16 @@ export class FunctionService {
 
   /** Transmet une requête de visiteur à l'exécuteur du site et renvoie sa réponse. */
   async proxy(site: SiteRow, env: SecretEnv, req: http.IncomingMessage, res: http.ServerResponse, clientIp: string, enforced?: Record<string, string>): Promise<void> {
+    const refuser = (status: number, erreur: string) => {
+      req.resume();
+      res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', connection: 'close', ...enforced });
+      res.end(JSON.stringify({ erreur }));
+    };
+    if (Number(req.headers['content-length'] ?? 0) > this.maxCorps) return refuser(413, 'Requête trop volumineuse (6 Mo au plus).');
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method ?? 'GET') && this.tropDEnvois(`${site.id}:${env}:${clientIp}`)) {
+      raiseAlert(this.ctx, 'attention', `Fonctions du site « ${site.name} » : trop d’envois rapprochés depuis une même adresse, refusés (robot probable).`, site.id);
+      return refuser(429, 'Trop de demandes rapprochées. Réessayez dans une minute.');
+    }
     let entry: WorkerEntry;
     try {
       entry = await this.ensure(site, env);
@@ -253,6 +279,7 @@ export class FunctionService {
     }
     const started = now();
     const headers = { ...req.headers, 'x-nf-client-connection-ip': clientIp, 'x-forwarded-for': clientIp };
+    let coupe = false;
     await new Promise<void>((resolve) => {
       const up = http.request({ socketPath: entry.worker.socket, path: req.url, method: req.method, headers, timeout: this.requestTimeoutMs }, (r) => {
         const fn = String(r.headers['x-paginity-fonction'] ?? '-');
@@ -269,6 +296,7 @@ export class FunctionService {
       });
       up.on('timeout', () => up.destroy(new Error('timeout')));
       up.on('error', (e) => {
+        if (coupe) return resolve();
         if (!res.headersSent) {
           const timeout = e.message === 'timeout';
           res.writeHead(timeout ? 504 : 502, { 'content-type': 'application/json; charset=utf-8', ...enforced });
@@ -276,6 +304,18 @@ export class FunctionService {
         } else res.destroy();
         this.record(site.id, '?', 'appel', 504, now() - started, e.message);
         resolve();
+      });
+      // Taille réelle (requête sans « Content-Length ») : au-delà de la limite, la requête est coupée.
+      let recu = 0;
+      req.on('data', (d: Buffer) => {
+        recu += d.length;
+        if (recu > this.maxCorps && !res.headersSent && !coupe) {
+          coupe = true;
+          req.unpipe(up);
+          up.destroy();
+          refuser(413, 'Requête trop volumineuse (6 Mo au plus).');
+          resolve();
+        }
       });
       req.pipe(up);
     });

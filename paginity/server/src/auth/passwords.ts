@@ -20,13 +20,33 @@ export function checkPasswordPolicy(password: string, email?: string): void {
   }
 }
 
+/**
+ * Chaque calcul utilise 64 Mio de mémoire : au plus 4 en même temps, les suivants attendent leur tour
+ * (une avalanche de tentatives ne peut pas saturer la mémoire du serveur).
+ */
+export const MAX_SIMULTANES = 4;
+let enCours = 0;
+const file: (() => void)[] = [];
+export async function aTourDeRole<T>(f: () => Promise<T>): Promise<T> {
+  if (enCours >= MAX_SIMULTANES) await new Promise<void>((r) => file.push(r));
+  enCours++;
+  try {
+    return await f();
+  } finally {
+    enCours--;
+    file.shift()?.();
+  }
+}
+/** Calculs en cours (pour les tests). */
+export const calculsEnCours = () => enCours;
+
 export function hashPassword(password: string): Promise<string> {
-  return hash(password, OPTS);
+  return aTourDeRole(() => hash(password, OPTS));
 }
 
 export async function verifyPassword(stored: string, password: string): Promise<boolean> {
   try {
-    return await verify(stored, password);
+    return await aTourDeRole(() => verify(stored, password));
   } catch (e) {
     // Empreinte de mot de passe abîmée ou illisible : refus, mais on le note pour pouvoir réparer le compte.
     console.error('[connexion] empreinte de mot de passe illisible :', (e as Error).message);

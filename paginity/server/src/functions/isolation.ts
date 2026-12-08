@@ -254,6 +254,24 @@ export class Isolation {
 }
 
 /**
+ * Seules les dépendances publiées sur un registre en https sont acceptées : pas de dossier de la machine
+ * (« file: », « link: »), pas de dépôt Git ni d'adresse en http. Sinon l'installation pourrait relier le site à des
+ * fichiers du serveur, ou récupérer du code non vérifiable.
+ */
+export function verifierDependances(pkg: { dependencies?: Record<string, string> }, lock: { packages?: Record<string, { resolved?: string; link?: boolean }> }): void {
+  const refus: string[] = [];
+  for (const [nom, spec] of Object.entries(pkg.dependencies ?? {})) {
+    if (/^(file:|link:|git|github:|gitlab:|bitbucket:|https?:|\.|\/|~)/i.test(String(spec).trim()) || String(spec).includes('/') && !String(spec).startsWith('npm:')) refus.push(`${nom} (${spec})`);
+  }
+  for (const [chemin, p] of Object.entries(lock.packages ?? {})) {
+    if (!chemin) continue;
+    if (p.link) refus.push(`${chemin} (lien vers un dossier)`);
+    else if (p.resolved && !/^https:\/\//.test(p.resolved)) refus.push(`${chemin} (${p.resolved.slice(0, 60)})`);
+  }
+  if (refus.length) throw new UserError(422, `Dépendance(s) refusée(s) : seules celles d'un registre en https sont acceptées. ${refus.slice(0, 5).join(', ')}`);
+}
+
+/**
  * Installation des dépendances (« npm ci ») sans exécuter aucun script du paquet (--ignore-scripts) :
  * aucun code du site ni de ses bibliothèques ne s'exécute pendant l'installation. Résultat mis en cache.
  */
@@ -264,6 +282,7 @@ export async function installDependencies(workDir: string, cacheRoot: string, on
   if (!pkg.dependencies || Object.keys(pkg.dependencies).length === 0) return 'aucune';
   const lockPath = path.join(workDir, 'package-lock.json');
   if (!fs.existsSync(lockPath)) throw new UserError(422, 'Le site a des dépendances mais pas de fichier package-lock.json : impossible de garantir des versions identiques.');
+  verifierDependances(pkg, JSON.parse(fs.readFileSync(lockPath, 'utf8')));
   const { createHash } = await import('node:crypto');
   const hash = createHash('sha256').update(fs.readFileSync(lockPath)).update(process.version.split('.')[0]).digest('hex').slice(0, 20);
   const cached = path.join(cacheRoot, hash);

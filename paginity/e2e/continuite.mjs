@@ -59,7 +59,8 @@ try {
   await sv.getByRole('switch', { name: 'Sauvegarde automatique active' }).click({ force: true });
   await sv.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await page.getByText('Réglages de sauvegarde enregistrés.').first().waitFor();
-  ok(await sv.getByText('Active', { exact: true }).isVisible(), 'Sauvegarde automatique activée');
+  // Le badge change après le rechargement des réglages : on l'attend (au plus 5 s) au lieu de le lire aussitôt.
+  ok(await sv.getByText('Active', { exact: true }).waitFor({ timeout: 5000 }).then(() => true, () => false), 'Sauvegarde automatique activée');
   await sv.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
   await page.getByText('Sauvegarde terminée.').first().waitFor({ timeout: 60000 });
   const f = fs.readdirSync(dossier).filter((n) => n.endsWith('.paginity'));

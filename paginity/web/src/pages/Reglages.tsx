@@ -27,6 +27,7 @@ export function ReglagesPage() {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<string | null>('editeur');
   const [lien, setLien] = useState<string | null>(null);
+  const invitations = useQuery({ queryKey: ['invitations', id], queryFn: () => get<{ id: string; email: string; expireLe: number; par: string | null }[]>(`/api/invitations?site=${id}`) });
   const membres = useQuery({ queryKey: ['membres', id], queryFn: () => get<{ id: string; nom: string; email: string; role: string; roleLibelle: string }[]>(`/api/sites/${id}/membres`) });
 
   useEffect(() => {
@@ -155,6 +156,7 @@ export function ReglagesPage() {
                 try {
                   const r = await post<{ lien: string }>('/api/invitations', { email, roles: [{ siteId: id, role }] });
                   setLien(r.lien);
+                  void qc.invalidateQueries({ queryKey: ['invitations', id] });
                   setEmail('');
                 } catch (e) {
                   notifications.show({ color: 'red', message: errorMessage(e) });
@@ -164,6 +166,37 @@ export function ReglagesPage() {
               Créer l’invitation
             </Button>
           </Group>
+          {(invitations.data?.length ?? 0) > 0 && (
+            <Stack gap={4} data-section="invitations">
+              <Text fw={600} size="sm">
+                Invitations en attente
+              </Text>
+              {invitations.data!.map((i) => (
+                <Group key={i.id} gap="xs" justify="space-between" wrap="nowrap">
+                  <Text size="sm" style={{ wordBreak: 'break-all' }}>
+                    {i.email} — expire le {new Date(i.expireLe).toLocaleDateString('fr-FR')}
+                    {i.par ? ` (invitée par ${i.par})` : ''}
+                  </Text>
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    color="red"
+                    onClick={async () => {
+                      try {
+                        await del(`/api/invitations/${i.id}`);
+                        notifications.show({ color: 'green', message: `Invitation de ${i.email} annulée : le lien ne fonctionne plus.` });
+                        void qc.invalidateQueries({ queryKey: ['invitations', id] });
+                      } catch (e) {
+                        notifications.show({ color: 'red', message: errorMessage(e) });
+                      }
+                    }}
+                  >
+                    Annuler
+                  </Button>
+                </Group>
+              ))}
+            </Stack>
+          )}
           {lien && (
             <Alert color="green" title="Invitation créée (valable 7 jours, usage unique)">
               <Text size="sm">Envoyez ce lien à la personne (e-mail, SMS…). L’envoi automatique par e-mail arrivera avec le module e-mail.</Text>

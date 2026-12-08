@@ -136,7 +136,7 @@ export function registerFunctionRoutes(app: FastifyInstance, ctx: Ctx): void {
     const { site } = ctx.sites.require(user, siteParam(req), 'publier');
     const msgs = listSubmissions(ctx, site.id);
     const keys = [...new Set(msgs.flatMap((m) => Object.keys(m.donnees)))];
-    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""').replace(/^[=+\-@]/, "'$&")}"`;
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""').replace(/^[=+\-@\t\r]/, "'$&")}"`;
     const lines = [['date', 'formulaire', ...keys].map(esc).join(';'), ...msgs.map((m) => [new Date(m.le).toISOString(), m.formulaire, ...keys.map((k) => m.donnees[k])].map(esc).join(';'))];
     audit(ctx.db, { userId: user.id, ip: ipOf(req), action: 'messages_exportes', siteId: site.id });
     reply.header('Content-Type', 'text/csv; charset=utf-8');

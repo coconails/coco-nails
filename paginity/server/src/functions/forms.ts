@@ -45,6 +45,11 @@ export function scanForms(outDir: string): DeclaredForm[] {
   return [...forms.values()];
 }
 
+/** Taille maximale d'un message (tous les champs) : largement assez pour un formulaire de contact. */
+export const MAX_MESSAGE = 100_000;
+/** Messages acceptés au plus par site et par 24 heures (protection du disque contre les robots). */
+export const MAX_PAR_JOUR = 500;
+
 const recent = new Map<string, number[]>();
 function rateLimited(key: string): boolean {
   const t = now();
@@ -81,7 +86,13 @@ export function isFormPost(req: http.IncomingMessage): boolean {
 
 /** Traite l'envoi d'un formulaire. Renvoie faux si ce n'est pas un formulaire déclaré (la requête suit alors son cours). */
 export async function handleFormPost(ctx: Ctx, site: SiteRow, forms: DeclaredForm[], req: http.IncomingMessage, res: http.ServerResponse, ip: string): Promise<void> {
+  const trop = () => res.writeHead(413, { 'content-type': 'text/plain; charset=utf-8', connection: 'close' }).end('Message trop long.');
+  if (Number(req.headers['content-length'] ?? 0) > MAX_MESSAGE * 1.2) {
+    req.resume();
+    return void trop();
+  }
   const fields = await parseBody(req);
+  if (Object.entries(fields).reduce((n, [k, v]) => n + k.length + v.length, 0) > MAX_MESSAGE) return void trop();
   const formName = fields['form-name'];
   const form = forms.find((f) => f.nom === formName);
   const wantsJson = String(req.headers.accept ?? '').includes('application/json');
@@ -106,6 +117,17 @@ export async function handleFormPost(ctx: Ctx, site: SiteRow, forms: DeclaredFor
   if (form.piege && fields[form.piege]) return ok();
   if (rateLimited(`${site.id}:${ip}`)) {
     res.writeHead(429, { 'content-type': 'text/plain; charset=utf-8' }).end('Trop d’envois. Réessayez dans une minute.');
+    return;
+  }
+  // Plafond par site et par jour : au-delà, refus poliment et une alerte par jour.
+  const recus = (ctx.db.prepare('SELECT COUNT(*) AS n FROM form_submissions WHERE site_id = ? AND at > ?').get(site.id, now() - 86_400_000) as { n: number }).n;
+  if (recus >= MAX_PAR_JOUR) {
+    const cle = `form-plafond:${site.id}:${new Date().toISOString().slice(0, 10)}`;
+    if (!ctx.db.prepare('SELECT 1 FROM settings WHERE key = ?').get(cle)) {
+      ctx.db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run(cle, '1');
+      raiseAlert(ctx, 'attention', `Le site « ${site.name} » a reçu ${MAX_PAR_JOUR} messages en 24 heures : les suivants sont refusés jusqu’à demain (robot probable).`, site.id);
+    }
+    res.writeHead(429, { 'content-type': 'text/plain; charset=utf-8' }).end('Ce formulaire reçoit trop de messages aujourd’hui. Réessayez demain ou contactez-nous par téléphone.');
     return;
   }
   const data: Record<string, string> = {};

@@ -57,7 +57,30 @@ export function contexteFichiers(ctx: Ctx, site: SiteRow): { rubriques: Rubrique
 }
 
 const compter = (s: string, re: RegExp) => (s.match(re) ?? []).length;
-const hotes = (s: string) => new Set([...s.matchAll(/(?:https?:)?\/\/([a-z0-9.-]+\.[a-z]{2,})/gi)].map((m) => m[1].toLowerCase()));
+/** Texte « tel que le navigateur le comprend » : entités HTML décodées, blancs et caractères invisibles retirés. */
+function normaliser(s: string): string {
+  return s
+    .replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(Math.min(parseInt(h, 16), 0x10ffff)))
+    .replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Math.min(Number(d), 0x10ffff)))
+    .replace(/&colon;/gi, ':')
+    .replace(/&tab;|&newline;/gi, '')
+    .replace(/[\s\u0000-\u001f\u00ad\u200b-\u200f\u2028\u2029\ufeff]+/g, '')
+    .toLowerCase();
+}
+/** Hôtes désignés dans le texte : noms de domaine, adresses IPv4 et IPv6. */
+const hotes = (s: string) =>
+  new Set([...s.matchAll(/(?:https?:)?\/\/(\[[0-9a-f:.]+\]|\d{1,3}(?:\.\d{1,3}){3}|[a-z0-9.-]+\.[a-z]{2,})/gi)].map((m) => m[1].toLowerCase()));
+/**
+ * Balises qui peuvent charger une autre page, exécuter du code ou détourner les liens et les envois :
+ * l'IA ne peut pas en AJOUTER (celles déjà présentes dans le fichier restent permises).
+ */
+const BALISES_INTERDITES = ['iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'portal', 'base', 'form', 'svg', 'math', 'link'];
+const baliseRe = (b: string) => new RegExp(`<${b}[\\s/>]`, 'gi');
+/** Attribut « on… » (code), quel que soit le séparateur devant (espace, /, guillemet). */
+const ATTR_ON = /[\s/"'][oO][nN][a-zA-Z]+\s*=/g;
+const META_REFRESH = /<meta\b[^>]*http-equiv/gi;
+/** Adresses « data: » qui ne sont pas des images (une page HTML cachée dans l'adresse, par exemple). */
+const DATA_NON_IMAGE = /data:(?!image\/(?:png|jpe?g|gif|webp|avif|x-icon|vnd\.microsoft\.icon)[;,])/g;
 
 const robotsNoindex = (s: string) => /<meta\b[^>]*name\s*=\s*["']?(?:robots|googlebot)["']?[^>]*content\s*=\s*["'][^"']*(?:noindex|none)/i.test(s);
 const canonicals = (s: string) => [...s.matchAll(/<link\b[^>]*rel\s*=\s*["']?canonical["']?[^>]*>/gi)].map((m) => /href\s*=\s*["']([^"']*)["']/i.exec(m[0])?.[1] ?? '').join('|');
@@ -92,8 +115,16 @@ export function verifierFichier(rel: string, avant: string, apres: unknown, dema
   if (apres.length > MAX_FICHIER) e.push(`${rel} : fichier trop long`);
   if (apres === avant) e.push(`« ${rel} » : rien ne change`);
   if (compter(apres, /<script\b/gi) > compter(avant, /<script\b/gi)) e.push(`${rel} : ajout d’un <script> refusé`);
-  if (compter(apres, /\son[a-z]+\s*=/gi) > compter(avant, /\son[a-z]+\s*=/gi)) e.push(`${rel} : ajout d’un attribut « on… » (code) refusé`);
-  if (/javascript:/i.test(apres) && !/javascript:/i.test(avant)) e.push(`${rel} : « javascript: » refusé`);
+  if (compter(apres, ATTR_ON) > compter(avant, ATTR_ON)) e.push(`${rel} : ajout d’un attribut « on… » (code) refusé`);
+  const nAvant = normaliser(avant);
+  const nApres = normaliser(apres);
+  for (const proto of ['javascript:', 'vbscript:']) if (compter(nApres, new RegExp(proto, 'g')) > compter(nAvant, new RegExp(proto, 'g'))) e.push(`${rel} : « ${proto} » refusé`);
+  if (compter(nApres, DATA_NON_IMAGE) > compter(nAvant, DATA_NON_IMAGE)) e.push(`${rel} : adresse « data: » (contenu caché dans l’adresse) refusée`);
+  if (/\.html?$/i.test(rel)) {
+    const ajoutees = BALISES_INTERDITES.filter((b) => compter(apres, baliseRe(b)) > compter(avant, baliseRe(b)));
+    if (ajoutees.length) e.push(`${rel} : ajout de balise(s) ${ajoutees.map((b) => `<${b}>`).join(', ')} refusé (peut charger une autre page, exécuter du code ou détourner les envois)`);
+    if (compter(apres, META_REFRESH) > compter(avant, META_REFRESH)) e.push(`${rel} : ajout d’une balise <meta http-equiv> (redirection automatique) refusé`);
+  }
   const nouveaux = [...hotes(apres)].filter((h) => !hotes(avant).has(h));
   if (nouveaux.length) e.push(`${rel} : adresse d’un autre site ajoutée (${nouveaux.slice(0, 3).join(', ')}) refusée`);
   if (/\.html?$/i.test(rel) && /<html/i.test(avant) && !/<\/html>/i.test(apres)) e.push(`${rel} : page HTML incomplète (</html> manquant)`);

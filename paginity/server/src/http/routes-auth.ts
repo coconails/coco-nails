@@ -8,7 +8,7 @@ import { verifyPassword } from '../auth/passwords.js';
 import { audit } from '../lib/audit.js';
 import { now, randomToken, sha256, timingSafeEqualStr, UserError } from '../lib/util.js';
 import { body, clearSessionCookie, deviceOf, ensureCsrfCookie, ipOf, requireSession, requireSudo, requireUser, setDeviceCookie, setSessionCookie } from './helpers.js';
-import { isRole, ROLE_RANK, type Role } from '../sites/service.js';
+import { isRole, roleAllows, ROLE_RANK, type Role } from '../sites/service.js';
 
 export function setupCodePath(ctx: Ctx): string {
   return path.join(ctx.config.dataDir, 'plateforme', 'code-installation.txt');
@@ -213,7 +213,8 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   app.post('/api/profil/2fa/totp/debut', async (req) => {
     const { user, session } = requireSession(req);
-    if (session.mfa_ok && user.totp_enabled) requireSudo(req);
+    // Compte déjà protégé (session complète) : confirmation d'identité, même s'il n'a encore qu'une passkey.
+    if (session.mfa_ok) requireSudo(req);
     return A.startTotpSetup(ctx, user);
   });
 
@@ -307,9 +308,36 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: Ctx): void {
     return { lien: `${ctx.config.publicUrl}/invitation/${token}`, expireLe: now() + 7 * 86_400_000 };
   });
 
+  // Invitations en attente : le propriétaire voit tout, les autres seulement celles qu'ils ont créées.
+  // ?site=<id> : seulement celles qui donnent un rôle sur ce site.
+  app.get('/api/invitations', async (req) => {
+    const { user } = requireUser(req);
+    const site = (req.query as { site?: string }).site;
+    const rows = ctx.db
+      .prepare(`SELECT i.token_hash, i.email, i.roles, i.created_at, i.expires_at, u.name AS par FROM invitations i LEFT JOIN users u ON u.id = i.created_by WHERE i.used_at IS NULL AND i.expires_at > ? ${user.is_owner ? '' : 'AND i.created_by = ?'} ORDER BY i.created_at DESC`)
+      .all(...(user.is_owner ? [now()] : [now(), user.id])) as { token_hash: string; email: string; roles: string; created_at: number; expires_at: number; par: string | null }[];
+    return rows
+      .map((r) => ({ id: r.token_hash.slice(0, 16), email: r.email, roles: JSON.parse(r.roles) as { siteId: string; role: Role }[], creeLe: r.created_at, expireLe: r.expires_at, par: r.par }))
+      .filter((r) => !site || r.roles.some((x) => x.siteId === site));
+  });
+
+  // Annuler une invitation pas encore acceptée (le lien cesse aussitôt de fonctionner).
+  app.delete('/api/invitations/:id', async (req) => {
+    const { user } = requireUser(req);
+    const id = (req.params as { id: string }).id;
+    if (!/^[a-f0-9]{16}$/.test(id)) throw new UserError(400, 'Invitation invalide.');
+    const inv = ctx.db.prepare('SELECT token_hash, email, created_by FROM invitations WHERE substr(token_hash, 1, 16) = ? AND used_at IS NULL').get(id) as
+      | { token_hash: string; email: string; created_by: string }
+      | undefined;
+    if (!inv || (!user.is_owner && inv.created_by !== user.id)) throw new UserError(404, 'Invitation introuvable.');
+    ctx.db.prepare('DELETE FROM invitations WHERE token_hash = ?').run(inv.token_hash);
+    audit(ctx.db, { userId: user.id, ip: ipOf(req), action: 'invitation_annulee', details: { email: inv.email } });
+    return { ok: true };
+  });
+
   const getInvitation = (token: string) => {
     const inv = ctx.db.prepare('SELECT * FROM invitations WHERE token_hash = ?').get(sha256(token)) as
-      | { token_hash: string; email: string; roles: string; expires_at: number; used_at: number | null }
+      | { token_hash: string; email: string; roles: string; created_by: string; expires_at: number; used_at: number | null }
       | undefined;
     if (!inv || inv.used_at || inv.expires_at < now()) throw new UserError(404, 'Cette invitation n’est plus valable. Demandez-en une nouvelle.');
     return inv;
@@ -324,9 +352,21 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: Ctx): void {
     const inv = getInvitation((req.params as { token: string }).token);
     const b = body<{ nom?: string; motDePasse?: string }>(req);
     const user = await A.createUser(ctx, { email: inv.email, name: b.nom ?? '', password: b.motDePasse ?? '', isOwner: false });
+    // Droits revérifiés à l'acceptation : si la personne qui a invité n'a plus le droit de donner ce rôle
+    // (retirée du site, compte désactivé…), ce rôle n'est pas accordé.
+    const inviteur = A.getUser(ctx, inv.created_by);
+    let ignores = 0;
     for (const r of JSON.parse(inv.roles) as { siteId: string; role: Role }[]) {
-      if (ctx.sites.get(r.siteId)) ctx.db.prepare('INSERT OR REPLACE INTO site_members (site_id, user_id, role) VALUES (?, ?, ?)').run(r.siteId, user.id, r.role);
+      if (!ctx.sites.get(r.siteId) || !isRole(r.role)) continue;
+      const roleInviteur = inviteur && !inviteur.disabled ? ctx.sites.role(inviteur, r.siteId) : null;
+      const permis = !!roleInviteur && roleAllows(roleInviteur, 'membres') && (roleInviteur === 'proprietaire' || ROLE_RANK[r.role] <= ROLE_RANK.editeur);
+      if (!permis) {
+        ignores++;
+        continue;
+      }
+      ctx.db.prepare('INSERT OR REPLACE INTO site_members (site_id, user_id, role) VALUES (?, ?, ?)').run(r.siteId, user.id, r.role);
     }
+    if (ignores) audit(ctx.db, { userId: user.id, ip: ipOf(req), action: 'invitation_roles_ignores', details: { nombre: ignores } });
     ctx.db.prepare('UPDATE invitations SET used_at = ? WHERE token_hash = ?').run(now(), inv.token_hash);
     const token = A.createSession(ctx, user.id, { mfaOk: false, ip: ipOf(req), userAgent: req.headers['user-agent'] });
     setSessionCookie(ctx, reply, token);

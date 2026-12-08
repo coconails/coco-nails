@@ -237,3 +237,19 @@ Code : `server/src/ia/assistant.ts` (cœur), `ia/types.ts` (types et réglages p
    un modèle local et l'essayer ; si vous le souhaitez, créer les comptes API Claude / ChatGPT et saisir les clés.
 3. ~~Banc d'essai~~ (fait, étape D). **Reste** : le lancer avec de vrais modèles sur votre machine.
 4. **Pages et styles** (modification de fichiers, avant/après, aperçu), puis **diagnostic** des pannes (lecture seule).
+
+## Audit de sécurité du 08/12/2026 — corrections
+
+- **Garde-fou « pages et styles »** (`ia/pages.ts`, `verifierFichier`) : refus de toute NOUVELLE balise `iframe`,
+  `frame(set)`, `object`, `embed`, `applet`, `portal`, `base`, `form`, `svg`, `math`, `link` et `meta http-equiv` ;
+  attribut `on…` quel que soit le séparateur (espace, `/`, guillemet) ; `javascript:`/`vbscript:` après décodage des
+  entités HTML et retrait des blancs ; adresses `data:` autres qu'images ; adresses IP (v4 et v6) comptées comme « autre
+  site ». Tests : `pages-garde-fou.test.ts` (14 pièges refusés, modifications ordinaires acceptées).
+- **Formulaires** (`functions/forms.ts`) : 100 Ko par message, 500 messages par site et par 24 h (alerte une fois par jour).
+- **Fonctions** (`functions/service.ts`, `proxy`) : 6 Mo par requête (annoncée ou réelle), 20 envois (hors GET/HEAD/OPTIONS)
+  par minute, par site et par adresse IP ; alerte. Réglables par `maxCorps` et `maxEnvoisParMinute`.
+- **Autres** : export tableur (tabulation, retour chariot neutralisés), au plus 4 calculs Argon2 simultanés
+  (`aTourDeRole`), invitations listées (`GET /api/invitations[?site=]`), annulables (`DELETE /api/invitations/:id`) et
+  revérifiées à l'acceptation, confirmation d'identité pour ajouter des codes à 6 chiffres à un compte déjà protégé,
+  dépendances des sites limitées à un registre en https (`verifierDependances`), `minimatch` mis à jour.
+  Tests : `audit-securite.test.ts` (7), `functions.test.ts` (+2).

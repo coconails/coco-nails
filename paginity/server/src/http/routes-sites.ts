@@ -571,7 +571,7 @@ export function registerSiteRoutes(app: FastifyInstance, ctx: Ctx): void {
       id: string;
       name: string;
     }[];
-    const invitations = ctx.db.prepare('SELECT email, created_at, expires_at FROM invitations WHERE used_at IS NULL AND expires_at > ? ORDER BY created_at DESC').all(now());
+    const invitations = ctx.db.prepare('SELECT substr(token_hash, 1, 16) AS id, email, created_at, expires_at FROM invitations WHERE used_at IS NULL AND expires_at > ? ORDER BY created_at DESC').all(now());
     return {
       utilisateurs: users.map((u) => ({
         id: u.id,
