@@ -169,8 +169,7 @@ Toujours tester localement avant (Google simulé) et montrer un aperçu avant de
   recréées (droits GET/POST /sms/*), à mettre dans Netlify avec les 5 variables OVH_* après validation, puis 1 Trigger deploy.
 - Mentions légales (Pages CMS > Informations légales) : SIRET (en attente CMA), médiateur CM2C (adhésion à faire),
   TVA = « TVA non applicable, article 293 B du CGI ».
-- Fiche Google Business en cours de validation : horaires détaillés, adresse visible, logo, photos, lien d'avis à coller
-  dans Pages CMS > Horaires et coordonnées. Vérifier qu'il n'existe pas de fiche en double.
+- Fiche Google Business terminée (confirmé le 08/12/2026) ; lien d'avis et lien Maps renseignés dans Pages CMS (coordonnees.json).
 - Assurance (avenant habitation), bio Instagram, double authentification sur tous les comptes.
 
 - En attente (décision de l'utilisateur) : rubrique « Avis clientes » (quand ~5 avis) et e-mail de demande d'avis le lendemain.
