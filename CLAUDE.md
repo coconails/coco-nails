@@ -133,6 +133,14 @@ Règle de travail : quand il annonce une liste d'instructions, ne rien modifier 
   (`alertesComptoir`) — demande à confirmer aujourd'hui/demain ; journée notée dans l'agenda (« Disponible », sans mot-clé) mais
   réservable → « Fermer ce jour » (action `absence`) ou « Laisser ouvert » (`ignorer_agenda`). Série : vérifications et créations
   d'événements en parallèle (réservation et `decider`).
+- Offre du moment (08/12/2026) : `evenement.json` (Pages CMS « À ne pas manquer ») gagne `du`/`au` (affichage et disparition
+  automatiques), `visible_des`, `etiquette`, `photo` (zoom + `pastille`), `prix_barre`, `conditions` (liste), `compte_a_rebours`,
+  `bandeau` (bandeau d'accueil fermable en haut du site, sessionStorage), `bouton`, et l'offre : `offre_soin`, `offre_prix`,
+  `nouvelles_clientes`. Réservation : case « C'est ma première pose… je profite de l'offre » **jamais cochée d'avance**, visible si le
+  soin (y compris après dépose) = offre_soin et RDV entre du et au ; `/api/reserver` revérifie et contrôle si le portable ou l'e-mail
+  est déjà connu (fiche cliente ou RDV payé, `clienteConnue`) → `offre` acceptée (private.offre, offre_remise) ou refusée
+  (private.offre_refusee, tarif habituel, page merci `?offre=0`). Compta : note « 🎁 Offre… : −10 € » → réduction `offre` proposée
+  à la caisse si aucun RDV payé avant. Première offre : bienvenue, rallongement gel 46 € au lieu de 56 €, du 4 au 18/01/2027.
 - Variables Netlify : `GOOGLE_CLIENT_EMAIL`, `GOOGLE_CALENDAR_ID` (= contact@coconails72.com), `GOOGLE_PRIVATE_KEY` (secrète, ne jamais la demander ni l'afficher).
   Compta : `COMPTA_SHEET_ID` (identifiant du tableau), `COMPTA_MOT_DE_PASSE` (secret, choisi par l'utilisateur, ne jamais le demander).
   SumUp (relié le 15/11/2026) : `SUMUP_API_KEY` (clé SECRÈTE `sup_sk_…`, pas la clé publique `sup_pk_` ; ne jamais la demander),
