@@ -47,6 +47,8 @@ Règle de travail : quand il annonce une liste d'instructions, ne rien modifier 
 - Fermetures depuis Google Agenda : événement « Toute la journée » dont le titre contient Fermé / Fermeture / Vacances / Congé(s) / Absent(e) / Absence / Indisponible /
   Formation / Repos / Malade / Off / Pas dispo / Pas là (accents et majuscules indifférents, même réglé « Disponible ») → jours fermés sur le site (`fermetureAgenda` dans
   agenda.mjs, renvoyés par `/api/disponibilites` sans les titres, refusés par `/api/reserver`). Sans publication.
+  12/12/2026 : mêmes mots sur un événement AVEC HEURES (ex. « Absente » 15 h–19 h, même « Disponible ») → ces heures bloquées (`absenceHoraire`,
+  ajoutée dans `occupe()` : site, réservation, Comptoir) ; affiché dans les absences du Comptoir, jamais « à classer ». L'agenda perso n'est pas lu.
   Les « Fermetures exceptionnelles » de Pages CMS restent possibles (elles coûtent une publication).
 - SEO (15/11/2026) : commande de build Netlify `node netlify/preparer-page.mjs` qui écrit dans public/index.html, depuis
   public/contenu/*.json, la carte beauté, les options, la FAQ, les horaires, le téléphone et les cadres des photos d'accueil
