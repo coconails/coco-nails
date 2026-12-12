@@ -115,6 +115,11 @@ Règle de travail : quand il annonce une liste d'instructions, ne rien modifier 
   durée dépose + rallongement, compta : « Dépose » en tête des options et prix ajouté). Gel / je ne sais pas → même soin + 30 min
   (`MARGE_MINUTES`), tarif « (+ dépose si nécessaire) ». `verifier(…, extra)` ajoute les minutes. Mention `private.ongles` dans
   l'agenda, les e-mails (ligne « Vos ongles »), la note de la ligne de compta et le Comptoir (💅). Semi-permanent : aucune question.
+  12/12/2026 (cas réel : rallongement réservé sur une pose américaine, dépose oubliée) : la question vaut aussi pour le **Rallongement gel**,
+  formulée « Avez-vous déjà quelque chose sur vos ongles ? » avec « Non, ongles naturels » (`chez: "rien"`, accepté seulement pour le
+  rallongement) / « Oui, posé chez Coco Nail's » (message : un remplissage suffit peut-être, rien d'imposé) / « Oui, posé ailleurs » (même suite).
+  « Posés chez Coco Nail's » + portable et e-mail inconnus de la compta (`clienteConnue` === false) → ligne « ⚠️ À vérifier » dans l'e-mail
+  de Coralie et l'agenda (`ongles_alerte`), jamais dans l'accusé de la cliente. Pas de vérification en direct pendant la saisie (fuite de données).
 - Rendez-vous planifiés à l'avance « série » (05/12/2026) : `netlify/lib/serie.mjs` (`regleSerie`, `chercherCreneau`, `SERIE_MAX_JOURS` = 125).
   Rythme par défaut : remplissage 3 sem. → 4 dates, 4 sem. → 3, 5 sem. → 2 ; rallongement gel → 3 × remplissage 3 semaines ; gainage, semi → 3
   toutes les 3 semaines ; dépose → aucune. Champs Pages CMS par soin : `serie_semaines` (0 = pas de série), `serie_nombre`, `serie_soin_suivant`.
